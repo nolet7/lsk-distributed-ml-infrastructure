@@ -1,0 +1,43 @@
+# GPU RayCluster. Requires NVIDIA GPU Operator / device plugin and real GPU nodes.
+# Do not apply this manifest on a CPU-only cluster.
+apiVersion: ray.io/v1
+kind: RayCluster
+metadata:
+  name: lsk-ray-gpu
+  labels:
+    kueue.x-k8s.io/queue-name: lsk-training
+spec:
+  rayVersion: "2.40.0"
+  headGroupSpec:
+    template:
+      spec:
+        nodeSelector:
+          pool: cpu
+        containers:
+          - name: ray-head
+            image: rayproject/ray:2.40.0-py312-gpu
+            resources:
+              requests:
+                cpu: "1"
+                memory: 2Gi
+  workerGroupSpecs:
+    - groupName: gpu-workers
+      replicas: 1
+      minReplicas: 0
+      maxReplicas: 3
+      rayStartParams: {}
+      template:
+        spec:
+          nodeSelector:
+            pool: gpu
+          tolerations:
+            - key: nvidia.com/gpu
+              operator: Equal
+              value: present
+              effect: NoSchedule
+          containers:
+            - name: ray-worker
+              image: rayproject/ray:2.40.0-py312-gpu
+              resources:
+                limits:
+                  nvidia.com/gpu: 1

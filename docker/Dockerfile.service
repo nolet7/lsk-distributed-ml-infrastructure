@@ -1,0 +1,26 @@
+FROM python:3.12.8-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential curl && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+
+COPY packages /app/packages
+COPY services /app/services
+COPY sdk /app/sdk
+COPY workloads /app/workloads
+COPY apps /app/apps
+COPY scripts /app/scripts
+
+ENV PYTHONPATH=/app/packages/lsk_common/src:/app/sdk/python/src:/app/services/control-plane/src:/app/services/job-controller/src:/app/services/inference-gateway/src:/app/services/model-monitor/src:/app/services/finops/src:/app/apps/ml-portal/src:/app
+ENV LSK_DATA_DIR=/data
+RUN mkdir -p /data && useradd -m -u 10001 lsk && chown -R lsk:lsk /data /app
+USER lsk
+
+EXPOSE 8080
+CMD ["uvicorn", "control_plane.app:app", "--host", "0.0.0.0", "--port", "8080"]

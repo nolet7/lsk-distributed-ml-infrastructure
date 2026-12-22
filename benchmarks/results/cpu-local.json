@@ -1,0 +1,25 @@
+{
+  "profile": "cpu-local",
+  "engine": "cpu-mock-llm",
+  "gpu": false,
+  "disclaimer": "Measured on local CPU with a deterministic mock LLM. Not vLLM and not GPU performance.",
+  "requests": 40,
+  "concurrency": 4,
+  "errors": 0,
+  "error_rate": 0.0,
+  "wall_seconds": 0.8458870810000008,
+  "rps": 47.2876355467119,
+  "output_tokens": 320,
+  "output_tokens_per_sec": 378.3010843736952,
+  "e2e_latency_ms": {
+    "p50": 88.47621999996136,
+    "p95": 112.52798800001074,
+    "mean": 83.1037958500005
+  },
+  "ttft_ms": {
+    "p50": 65.15260800000533,
+    "p95": 84.26736199999141,
+    "mean": 62.866666675002136
+  },
+  "inter_token_latency_ms_estimate": 2.529641146874795
+}

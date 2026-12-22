@@ -1,0 +1,42 @@
+apiVersion: ray.io/v1
+kind: RayCluster
+metadata:
+  name: lsk-ray-cpu
+  labels:
+    kueue.x-k8s.io/queue-name: lsk-training
+spec:
+  rayVersion: "2.40.0"
+  headGroupSpec:
+    rayStartParams:
+      dashboard-host: "0.0.0.0"
+    template:
+      spec:
+        nodeSelector:
+          pool: cpu
+        containers:
+          - name: ray-head
+            image: rayproject/ray:2.40.0-py312
+            resources:
+              requests:
+                cpu: "1"
+                memory: 2Gi
+              limits:
+                cpu: "2"
+                memory: 4Gi
+  workerGroupSpecs:
+    - groupName: cpu-workers
+      replicas: 1
+      minReplicas: 1
+      maxReplicas: 4
+      rayStartParams: {}
+      template:
+        spec:
+          nodeSelector:
+            pool: cpu
+          containers:
+            - name: ray-worker
+              image: rayproject/ray:2.40.0-py312
+              resources:
+                requests:
+                  cpu: "1"
+                  memory: 2Gi

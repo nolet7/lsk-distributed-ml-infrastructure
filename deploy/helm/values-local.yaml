@@ -1,0 +1,7 @@
+cloud: local
+inference:
+  engine: cpu-fallback
+  gpu: false
+gpu:
+  enabled: false
+artifactStore: minio

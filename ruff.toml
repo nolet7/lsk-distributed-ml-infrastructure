@@ -1,0 +1,7 @@
+line-length = 120
+target-version = "py312"
+src = ["packages", "services", "sdk", "workloads", "tests", "scripts", "apps"]
+
+[lint]
+select = ["E", "F", "I", "B"]
+ignore = ["E501", "B008"]

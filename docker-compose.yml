@@ -1,0 +1,129 @@
+services:
+  postgres:
+    image: postgres:16.6-bookworm
+    environment:
+      POSTGRES_USER: lsk
+      POSTGRES_PASSWORD: lsk-local
+      POSTGRES_DB: lsk
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lsk"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4.2-alpine
+    ports: ["6379:6379"]
+
+  minio:
+    image: minio/minio:RELEASE.2024-12-18T13-15-44Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports: ["9000:9000", "9001:9001"]
+    volumes: ["minio:/data"]
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.19.0
+    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db --default-artifact-root /mlflow/artifacts
+    ports: ["5000:5000"]
+    volumes: ["mlflow:/mlflow"]
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts/rules.yml:/etc/prometheus/rules.yml:ro
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+
+  control-plane:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+    command: uvicorn control_plane.app:app --host 0.0.0.0 --port 8080
+    ports: ["8080:8080"]
+    environment: &svcenv
+      LSK_ENV: local
+      LSK_DATA_DIR: /data
+      LSK_DATABASE_URL: postgresql+psycopg2://lsk:lsk-local@postgres:5432/lsk
+      JOB_CONTROLLER_URL: http://job-controller:8081
+      INFERENCE_GATEWAY_URL: http://inference-gateway:8082
+      MODEL_MONITOR_URL: http://model-monitor:8083
+      FINOPS_URL: http://finops:8084
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      REDIS_URL: redis://redis:6379/0
+      LSK_JWT_SECRET: change-me-local-dev-only-not-for-production
+    volumes: ["lskdata:/data"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      job-controller: { condition: service_started }
+      inference-gateway: { condition: service_started }
+
+  job-controller:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+    command: uvicorn job_controller.app:app --host 0.0.0.0 --port 8081
+    ports: ["8081:8081"]
+    environment: *svcenv
+    volumes: ["lskdata:/data"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  inference-gateway:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+    command: uvicorn inference_gateway.app:app --host 0.0.0.0 --port 8082
+    ports: ["8082:8082"]
+    environment:
+      <<: *svcenv
+      INFERENCE_ENGINE: cpu-fallback
+    volumes: ["lskdata:/data"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  model-monitor:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+    command: uvicorn model_monitor.app:app --host 0.0.0.0 --port 8083
+    ports: ["8083:8083"]
+    environment: *svcenv
+    volumes: ["lskdata:/data"]
+
+  finops:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+    command: uvicorn finops.app:app --host 0.0.0.0 --port 8084
+    ports: ["8084:8084"]
+    environment: *svcenv
+    volumes: ["lskdata:/data"]
+
+  ml-portal:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+    command: uvicorn portal_app:app --host 0.0.0.0 --port 8085
+    ports: ["8085:8085"]
+    environment: *svcenv
+    volumes: ["lskdata:/data"]
+
+volumes:
+  pgdata:
+  minio:
+  mlflow:
+  lskdata:

@@ -1,0 +1,23 @@
+replicaCount: 1
+image:
+  repository: lsk/platform
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+serviceAccount:
+  create: true
+  name: lsk-ml
+  annotations: {}
+inference:
+  engine: cpu-fallback
+  gpu: false
+resources:
+  cpu: "500m"
+  memory: 1Gi
+gpu:
+  enabled: false
+  count: 0
+kueue:
+  enabled: true
+networkPolicy:
+  enabled: true
+cloud: local

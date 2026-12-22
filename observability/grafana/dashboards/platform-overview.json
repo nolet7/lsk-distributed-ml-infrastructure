@@ -1,0 +1,43 @@
+{
+  "title": "LSK ML Platform Overview",
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "HTTP request rate",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [{"expr": "sum(rate(lsk_http_requests_total[5m])) by (service)", "legendFormat": "{{service}}"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Inference latency",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [{"expr": "histogram_quantile(0.95, sum(rate(lsk_inference_latency_seconds_bucket[5m])) by (le, deployment))", "legendFormat": "p95 {{deployment}}"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Training jobs by state",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [{"expr": "sum(lsk_training_jobs_total) by (state)", "legendFormat": "{{state}}"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "GPU utilization (DCGM; empty without GPUs)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [{"expr": "DCGM_FI_DEV_GPU_UTIL", "legendFormat": "gpu {{gpu}}"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "Feature PSI",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "targets": [{"expr": "lsk_feature_psi", "legendFormat": "{{deployment}} {{feature}}"}]
+    },
+    {
+      "type": "stat",
+      "title": "Active training jobs",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+      "targets": [{"expr": "lsk_training_jobs_active"}]
+    }
+  ]
+}

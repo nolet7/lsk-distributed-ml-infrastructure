@@ -1,0 +1,6 @@
+region            = "us-east-1"
+cluster_name      = "lsk-ml-eks"
+cpu_instance_type = "m6i.xlarge"
+cpu_desired_size  = 2
+enable_gpu_pool   = false
+gpu_instance_type = "g4dn.xlarge"

@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: lsk-ml-platform
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nolet7/lsk-distributed-ml-infrastructure
+    targetRevision: main
+    path: deploy/helm/lsk-ml-platform
+    helm:
+      valueFiles:
+        - values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: lsk-ml
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
