@@ -92,14 +92,21 @@ def train_tabular(
             "val_auc": float(roc_auc_score(y_val, val_prob)) if len(set(y_val)) > 1 else 0.0,
         }
         history.append(metrics)
-        ckpt = {
-            "model_state": model.state_dict(),
-            "scaler_mean": scaler.mean_.tolist(),
-            "scaler_scale": scaler.scale_.tolist(),
-            "hidden": hidden,
-            "n_features": int(x.shape[1]),
-        }
-        torch.save(ckpt, output_dir / "checkpoint.pt")
+        from safetensors.torch import save_file
+
+        save_file(model.state_dict(), str(output_dir / "checkpoint.safetensors"))
+        (output_dir / "checkpoint.json").write_text(
+            json.dumps(
+                {
+                    "scaler_mean": scaler.mean_.tolist(),
+                    "scaler_scale": scaler.scale_.tolist(),
+                    "hidden": hidden,
+                    "n_features": int(x.shape[1]),
+                }
+            )
+            + "\n",
+            encoding="utf-8",
+        )
 
     duration = time.time() - started
     final = history[-1] if history else {}
@@ -110,9 +117,8 @@ def train_tabular(
 
         save_file(model.state_dict(), str(weights_path))
         weights_format = "safetensors"
-    except Exception:
-        torch.save(model.state_dict(), output_dir / "model.pt")
-        weights_format = "state_dict"
+    except Exception as exc:
+        raise RuntimeError("safetensors serialization is required") from exc
 
     config = {
         "framework": "pytorch",

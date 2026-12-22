@@ -98,16 +98,9 @@ def _train_loop(config: dict) -> None:
         if rank == 0:
             output_dir.mkdir(parents=True, exist_ok=True)
             module = model.module if hasattr(model, "module") else model
-            torch.save(
-                {
-                    "model_state": module.state_dict(),
-                    "scaler_mean": scaler.mean_.tolist(),
-                    "scaler_scale": scaler.scale_.tolist(),
-                    "hidden": hidden,
-                    "n_features": int(x.shape[1]),
-                },
-                output_dir / "checkpoint.pt",
-            )
+            from safetensors.torch import save_file
+
+            save_file(module.state_dict(), str(output_dir / "checkpoint.safetensors"))
 
     if rank != 0:
         return
@@ -120,9 +113,8 @@ def _train_loop(config: dict) -> None:
 
         save_file(module.state_dict(), str(weights_path))
         weights_format = "safetensors"
-    except Exception:
-        torch.save(module.state_dict(), output_dir / "model.pt")
-        weights_format = "state_dict"
+    except Exception as exc:
+        raise RuntimeError("safetensors serialization is required") from exc
 
     final = history[-1] if history else {}
     payload = {

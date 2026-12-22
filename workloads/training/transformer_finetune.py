@@ -67,8 +67,10 @@ def run_finetune(output_dir: Path, steps: int = 20, batch_size: int = 4, seq_len
         optimizer.step()
         losses.append(float(loss.item()))
 
-    weights_path = output_dir / "transformer.pt"
-    torch.save(model.state_dict(), weights_path)
+    weights_path = output_dir / "transformer.safetensors"
+    from safetensors.torch import save_file
+
+    save_file(model.state_dict(), str(weights_path))
     report = {
         "source": source,
         "license": license_name,

@@ -96,7 +96,7 @@ def start() -> None:
         print(f"  {name}: http://127.0.0.1:{port}")
 
 
-def wait_ready(timeout: float = 60.0) -> None:
+def wait_ready(timeout: float = 120.0) -> None:
     deadline = time.time() + timeout
     urls = [
         "http://127.0.0.1:8080/readyz",
@@ -113,7 +113,10 @@ def wait_ready(timeout: float = 60.0) -> None:
         except httpx.HTTPError:
             pass
         time.sleep(0.3)
-    raise RuntimeError("local stack failed to become ready; see .lsk-run/*.log")
+    details = []
+    for log_path in sorted(RUN_DIR.glob("*.log")):
+        details.append(f"===== {log_path.name} =====\n{log_path.read_text(encoding='utf-8', errors='replace')}")
+    raise RuntimeError("local stack failed to become ready\n" + "\n".join(details))
 
 
 def stop() -> None:

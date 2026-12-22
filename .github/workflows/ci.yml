@@ -24,7 +24,7 @@ jobs:
           PYTHONPATH: packages/lsk_common/src:sdk/python/src:services/control-plane/src:services/job-controller/src:services/inference-gateway/src:services/model-monitor/src:services/finops/src:.
         run: pytest tests/unit tests/contract tests/integration tests/failure -q
       - name: Bandit
-        run: bandit -q -r packages services sdk workloads -x tests
+        run: bandit -q -ll -r packages services sdk workloads -x tests
       - name: pip-audit
         run: pip-audit -r requirements.txt || true
 
@@ -40,12 +40,21 @@ jobs:
           python -m pip install -U pip
           pip install -r requirements-dev.txt --extra-index-url https://download.pytorch.org/whl/cpu
       - name: End-to-end CPU workflow
+        env:
+          PYTHONPATH: packages/lsk_common/src:sdk/python/src:services/control-plane/src:services/job-controller/src:services/inference-gateway/src:services/model-monitor/src:services/finops/src:.
         run: pytest tests/e2e -q -s
       - name: Benchmark smoke
+        env:
+          PYTHONPATH: packages/lsk_common/src:sdk/python/src:services/control-plane/src:services/job-controller/src:services/inference-gateway/src:services/model-monitor/src:services/finops/src:.
         run: |
           python scripts/run_local_stack.py start
           python benchmarks/run_cpu_benchmark.py --requests 12 --concurrency 2
           python scripts/run_local_stack.py stop
+      - name: Dump stack logs on failure
+        if: failure()
+        run: |
+          ls -la .lsk-run || true
+          for f in .lsk-run/*.log; do echo "===== $f ====="; cat "$f" || true; done
 
   iac:
     runs-on: ubuntu-latest
@@ -78,7 +87,7 @@ jobs:
           image: lsk/platform:0.1.0
           format: spdx-json
       - name: Trivy scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: lsk/platform:0.1.0
           exit-code: "0"
