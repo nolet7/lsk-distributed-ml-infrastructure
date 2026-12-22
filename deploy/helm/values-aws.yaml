@@ -1,0 +1,11 @@
+cloud: aws
+image:
+  repository: ACCOUNT.dkr.ecr.REGION.amazonaws.com/lsk-ml
+  tag: "0.1.0"
+inference:
+  engine: vllm
+  gpu: true
+gpu:
+  enabled: true
+  count: 1
+artifactStore: s3

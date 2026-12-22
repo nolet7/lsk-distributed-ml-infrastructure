@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LSK ML Platform</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --ok:#34d399; }
+    body { margin:0; font-family: ui-sans-serif, system-ui, sans-serif; background:var(--bg); color:var(--text); }
+    header { padding:24px 32px; border-bottom:1px solid #334155; }
+    h1 { margin:0 0 8px; font-size:24px; }
+    p { color:var(--muted); margin:0; }
+    main { padding:24px 32px; display:grid; gap:16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+    section { background:var(--card); border-radius:12px; padding:16px; }
+    h2 { margin:0 0 12px; font-size:16px; color:var(--accent); }
+    ul { margin:0; padding-left:18px; }
+    li { margin:6px 0; }
+    .state { color:var(--ok); }
+    .note { grid-column: 1 / -1; font-size:13px; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>LSK Distributed ML Infrastructure</h1>
+    <p>Developer portal · local CPU profile · mock LLM is labeled and is not GPU inference</p>
+  </header>
+  <main>
+    <section><h2>Datasets</h2><ul id="datasets"></ul></section>
+    <section><h2>Experiments</h2><ul id="experiments"></ul></section>
+    <section><h2>Training jobs</h2><ul id="jobs"></ul></section>
+    <section><h2>Model versions</h2><ul id="models"></ul></section>
+    <section><h2>Deployments</h2><ul id="deployments"></ul></section>
+    <p class="note">Lifecycle: pending → running → successful | failed | cancelled | timed_out. Promotion requires evaluation and approval. Drift never auto-retrains.</p>
+  </main>
+  <script>
+    async function refresh() {
+      const data = await fetch('/api/summary').then(r => r.json());
+      const fill = (id, items, fmt) => {
+        const el = document.getElementById(id);
+        el.innerHTML = items.length ? items.map(fmt).join('') : '<li>none yet</li>';
+      };
+      fill('datasets', data.datasets, d => `<li>${d.name}:${d.version}</li>`);
+      fill('experiments', data.experiments, e => `<li>${e.name}</li>`);
+      fill('jobs', data.jobs, j => `<li>${j.id} · <span class="state">${j.state}</span></li>`);
+      fill('models', data.models, m => `<li>${m.name} v${m.version} · ${m.stage}</li>`);
+      fill('deployments', data.deployments, d => `<li>${d.name} · ${d.environment} · ${d.state}</li>`);
+    }
+    refresh();
+    setInterval(refresh, 4000);
+  </script>
+</body>
+</html>

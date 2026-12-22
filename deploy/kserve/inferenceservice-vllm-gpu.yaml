@@ -1,0 +1,29 @@
+# Production GPU LLM serving with KServe + vLLM.
+# Requires GPU nodes. Not used by the local CPU profile.
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: lsk-llm-vllm
+  annotations:
+    serving.kserve.io/deploymentMode: RawDeployment
+spec:
+  predictor:
+    minReplicas: 1
+    maxReplicas: 3
+    tolerations:
+      - key: nvidia.com/gpu
+        operator: Equal
+        value: present
+        effect: NoSchedule
+    nodeSelector:
+      pool: gpu
+    model:
+      modelFormat:
+        name: vllm
+      runtime: kserve-vllm
+      storageUri: gs://REPLACE_BUCKET/models/llm
+      resources:
+        limits:
+          nvidia.com/gpu: "1"
+          cpu: "4"
+          memory: 16Gi

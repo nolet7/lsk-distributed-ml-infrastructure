@@ -1,0 +1,14 @@
+# Staging / canary / rollback policy notes for GitOps.
+# Production promotion requires a human approval step in the control plane
+# before Argo CD syncs the production overlay.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lsk-delivery-policy
+data:
+  stages: "staging,canary,production"
+  canaryPercent: "20"
+  autoRollbackErrorRate: "0.15"
+  autoRollbackP95Ms: "500"
+  requireHumanProductionApproval: "true"
+  immutableModelReferences: "true"

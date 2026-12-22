@@ -1,0 +1,21 @@
+groups:
+  - name: lsk-ml
+    rules:
+      - alert: InferenceErrorRateHigh
+        expr: sum(rate(lsk_inference_requests_total{status!="ok"}[5m])) / sum(rate(lsk_inference_requests_total[5m])) > 0.15
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Inference error rate above 15%
+      - alert: TrainingJobFailures
+        expr: increase(lsk_training_jobs_total{state="failed"}[15m]) > 0
+        labels:
+          severity: warning
+      - alert: GpuMemoryPressure
+        expr: DCGM_FI_DEV_FB_USED / DCGM_FI_DEV_FB_TOTAL > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: GPU framebuffer above 90% (requires DCGM; absent on CPU-only profiles)

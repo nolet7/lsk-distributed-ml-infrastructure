@@ -1,0 +1,9 @@
+project_id       = "YOUR_GCP_PROJECT"
+region           = "us-central1"
+cluster_name     = "lsk-ml-gke"
+cpu_machine_type = "e2-standard-4"
+cpu_node_count   = 2
+enable_gpu_pool  = false
+gpu_accelerator  = "nvidia-tesla-t4"
+gpu_node_count   = 1
+db_tier          = "db-custom-2-7680"

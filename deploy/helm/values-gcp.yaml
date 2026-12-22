@@ -1,0 +1,23 @@
+cloud: gcp
+image:
+  repository: REGION-docker.pkg.dev/PROJECT/lsk-ml/platform
+  tag: "0.1.0"
+serviceAccount:
+  annotations:
+    iam.gke.io/gcp-service-account: lsk-ml-workload@PROJECT.iam.gserviceaccount.com
+inference:
+  engine: vllm
+  gpu: true
+gpu:
+  enabled: true
+  count: 1
+nodeSelector:
+  pool: cpu
+gpuNodeSelector:
+  pool: gpu
+tolerations:
+  - key: nvidia.com/gpu
+    operator: Equal
+    value: present
+    effect: NoSchedule
+artifactStore: gcs

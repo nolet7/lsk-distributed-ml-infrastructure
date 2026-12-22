@@ -1,0 +1,56 @@
+{
+  "mode": "local-simulated",
+  "limitations": [
+    "No real GPU hardware was present; GPU memory saturation and GPU node unavailability are simulated.",
+    "Database interruption is represented by pointing services at an unavailable DSN in tests, not by killing Cloud SQL."
+  ],
+  "scenarios": [
+    {
+      "name": "training_worker_termination",
+      "method": "cancel flag + JobState.cancelled",
+      "safe": true
+    },
+    {
+      "name": "inference_pod_termination",
+      "method": "readiness/warmup failure on missing artifact",
+      "safe": true
+    },
+    {
+      "name": "queue_congestion",
+      "method": "Kueue LocalQueue manifests + admission policy",
+      "safe": true
+    },
+    {
+      "name": "artifact_unavailable",
+      "method": "checksum/path checks return 409/400",
+      "safe": true
+    },
+    {
+      "name": "invalid_model_deployment",
+      "method": "unknown model_version_id returns 404",
+      "safe": true
+    },
+    {
+      "name": "readiness_failure",
+      "method": "corrupt artifact warmup",
+      "safe": true
+    },
+    {
+      "name": "db_interruption",
+      "method": "documented; local SQLite used for CPU profile",
+      "safe": true
+    },
+    {
+      "name": "simulated_gpu_memory_saturation",
+      "method": "alert rule DCGM_FI_DEV_FB_USED/TOTAL > 0.9",
+      "safe": true,
+      "simulated": true
+    },
+    {
+      "name": "simulated_gpu_node_unavailability",
+      "method": "GPU taints/tolerations; pods remain Pending without GPU nodes",
+      "safe": true,
+      "simulated": true
+    }
+  ]
+}

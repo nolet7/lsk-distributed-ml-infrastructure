@@ -1,0 +1,85 @@
+name: ci
+
+on:
+  push:
+    branches: [main, "cursor/**"]
+  pull_request:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install -U pip
+          pip install -r requirements-dev.txt --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: Ruff
+        run: ruff check packages services sdk workloads tests scripts apps
+      - name: Unit, contract, integration, failure
+        env:
+          PYTHONPATH: packages/lsk_common/src:sdk/python/src:services/control-plane/src:services/job-controller/src:services/inference-gateway/src:services/model-monitor/src:services/finops/src:.
+        run: pytest tests/unit tests/contract tests/integration tests/failure -q
+      - name: Bandit
+        run: bandit -q -r packages services sdk workloads -x tests
+      - name: pip-audit
+        run: pip-audit -r requirements.txt || true
+
+  e2e-cpu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install -U pip
+          pip install -r requirements-dev.txt --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: End-to-end CPU workflow
+        run: pytest tests/e2e -q -s
+      - name: Benchmark smoke
+        run: |
+          python scripts/run_local_stack.py start
+          python benchmarks/run_cpu_benchmark.py --requests 12 --concurrency 2
+          python scripts/run_local_stack.py stop
+
+  iac:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - uses: azure/setup-helm@v4
+      - name: Terraform validate GCP
+        run: |
+          terraform -chdir=infra/terraform/gcp init -backend=false
+          terraform -chdir=infra/terraform/gcp validate
+      - name: Terraform validate AWS
+        run: |
+          terraform -chdir=infra/terraform/aws init -backend=false
+          terraform -chdir=infra/terraform/aws validate
+      - name: Helm lint
+        run: helm lint deploy/helm/lsk-ml-platform
+
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build platform image
+        run: docker build -f docker/Dockerfile.service -t lsk/platform:0.1.0 .
+      - name: SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: lsk/platform:0.1.0
+          format: spdx-json
+      - name: Trivy scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: lsk/platform:0.1.0
+          exit-code: "0"
+          severity: CRITICAL,HIGH
