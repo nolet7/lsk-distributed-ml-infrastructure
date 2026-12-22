@@ -21,9 +21,11 @@ def evaluate(model_dir: Path, csv_path: Path, output_path: Path | None = None) -
     frame = pd.read_csv(csv_path)
     features = frame[FEATURE_COLUMNS].to_numpy(dtype=np.float32)
     labels = frame[LABEL_COLUMN].to_numpy(dtype=np.int64)
-    # Score the same holdout split used by training so metrics are not train-set scores.
+    split_seed = int(engine.config.get("split_seed", 7))
+    test_size = float(engine.config.get("split_test_size", 0.2))
+    # Reuse the training holdout so promotion metrics never score training rows.
     _, features, _, labels = train_test_split(
-        features, labels, test_size=0.2, random_state=7, stratify=labels
+        features, labels, test_size=test_size, random_state=split_seed, stratify=labels
     )
     probs = []
     preds = []

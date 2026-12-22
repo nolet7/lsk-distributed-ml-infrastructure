@@ -155,9 +155,22 @@ def register_dataset(
     validate_safe_name(body.name, "dataset name")
     validate_safe_name(body.version, "dataset version")
     settings = get_settings()
-    dest = settings.artifacts_dir() / "datasets" / f"{body.name}-{body.version}"
-    dest.mkdir(parents=True, exist_ok=True)
+    with session_scope() as session:
+        existing = (
+            session.query(Dataset)
+            .filter(Dataset.name == body.name, Dataset.version == body.version)
+            .first()
+        )
+        if existing is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="dataset name/version already registered; versions are immutable",
+            )
+    dataset_id = new_id("ds")
+    dest = settings.artifacts_dir() / "datasets" / dataset_id
+    dest.parent.mkdir(parents=True, exist_ok=True)
     if body.generate_synthetic:
+        dest.mkdir(parents=True, exist_ok=False)
         import importlib.util
 
         path = REPO_ROOT / "workloads" / "synthetic-data" / "generate.py"
@@ -172,13 +185,10 @@ def register_dataset(
         source = Path(body.source_dir)
         if not source.exists():
             raise HTTPException(status_code=404, detail="source dataset not found")
-        if dest.exists():
-            shutil.rmtree(dest)
         shutil.copytree(source, dest)
         schema_path = dest / "schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8")) if schema_path.exists() else {}
     checksum = sha256_file(dest / "data.csv")
-    dataset_id = new_id("ds")
     with session_scope() as session:
         ds = Dataset(
             id=dataset_id,
@@ -493,6 +503,7 @@ def decide_promotion(
             if metrics.get("accuracy", 0) < settings.min_eval_accuracy:
                 raise HTTPException(status_code=409, detail="accuracy below minimum")
             promotion.status = "approved"
+            mv.approved = True
             mv.stage = promotion.to_stage
             if promotion.to_stage == PromotionStage.APPROVED.value:
                 mv.alias = "approved"
@@ -527,6 +538,8 @@ def deploy_model(
         mv = session.get(ModelVersion, body.model_version_id)
         if mv is None:
             raise HTTPException(status_code=404, detail="model version not found")
+        if not mv.approved:
+            raise HTTPException(status_code=409, detail="model must be approved before deployment")
         if body.environment == "production" and mv.stage not in {
             PromotionStage.APPROVED.value,
             PromotionStage.STAGING.value,
@@ -537,9 +550,14 @@ def deploy_model(
             PromotionStage.APPROVED.value,
             PromotionStage.STAGING.value,
             PromotionStage.PRODUCTION.value,
-            PromotionStage.EVALUATED.value,
         }:
             raise HTTPException(status_code=409, detail="model is not eligible for deployment")
+        if body.candidate_model_version_id:
+            candidate = session.get(ModelVersion, body.candidate_model_version_id)
+            if candidate is None:
+                raise HTTPException(status_code=404, detail="candidate model not found")
+            if not candidate.approved:
+                raise HTTPException(status_code=409, detail="candidate model must be approved")
         if not Path(mv.artifact_uri).exists():
             raise HTTPException(status_code=409, detail="artifact unavailable")
         deployment_id = new_id("dep")
@@ -559,10 +577,9 @@ def deploy_model(
             team=principal.team,
         )
         session.add(deployment)
-        if body.environment == "staging":
-            mv.stage = PromotionStage.STAGING.value
         audit(session, principal.username, "deployment.create", "deployment", deployment_id, body.model_dump())
         model_version_id = mv.id
+        deploy_environment = body.environment
 
     try:
         with _http() as client:
@@ -585,6 +602,11 @@ def deploy_model(
         assert deployment is not None
         deployment.state = DeploymentState.SUCCESSFUL.value
         deployment.updated_at = utcnow()
+        mv = session.get(ModelVersion, model_version_id)
+        if mv is not None and deploy_environment == "staging" and mv.approved:
+            mv.stage = PromotionStage.STAGING.value
+        if mv is not None and deploy_environment == "production" and mv.approved:
+            mv.stage = PromotionStage.PRODUCTION.value
         return to_dict(deployment)
 
 
@@ -651,6 +673,12 @@ def start_canary(
         candidate = session.get(ModelVersion, candidate_model_version_id)
         if deployment is None or candidate is None:
             raise HTTPException(status_code=404, detail="deployment or candidate not found")
+        if deployment.environment == "production" and not principal.has_at_least(Role.APPROVER):
+            raise HTTPException(status_code=403, detail="production canary requires approver role")
+        if not candidate.approved:
+            raise HTTPException(status_code=409, detail="canary candidate must be approved")
+        if not Path(candidate.artifact_uri).exists():
+            raise HTTPException(status_code=409, detail="candidate artifact unavailable")
         deployment.previous_model_version_id = deployment.model_version_id
         deployment.candidate_model_version_id = candidate.id
         deployment.canary_percent = canary_percent

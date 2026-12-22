@@ -21,8 +21,9 @@ def _generate(tmp_path: Path):
 
 def test_cpu_tabular_train_and_infer(tmp_path):
     csv_path = _generate(tmp_path)
-    config = train_tabular(csv_path, tmp_path / "model", epochs=4, batch_size=32)
+    config = train_tabular(csv_path, tmp_path / "model", epochs=4, batch_size=32, seed=11)
     assert config["device"] == "cpu"
+    assert config["split_seed"] == 11
     assert config["metrics"]["val_accuracy"] > 0.5
     engine = TabularEngine(tmp_path / "model")
     pred = engine.predict_row([12, 110, 1, 0, 2, 0.6, 0.2, 1800])

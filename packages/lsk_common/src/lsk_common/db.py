@@ -95,6 +95,7 @@ class ModelVersion(Base):
     training_job_id: Mapped[str] = mapped_column(String(64), default="")
     metrics_json: Mapped[str] = mapped_column(Text, default="{}")
     alias: Mapped[str] = mapped_column(String(64), default="")
+    approved: Mapped[bool] = mapped_column(Boolean, default=False)
     owner: Mapped[str] = mapped_column(String(64))
     team: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -126,6 +126,8 @@ def train_tabular(
         "weights_format": weights_format,
         "serialization": "state_dict_only",
         "device": "cpu",
+        "split_seed": seed,
+        "split_test_size": 0.2,
         "epochs_requested": epochs,
         "epochs_completed": len(history),
         "cancelled": cancelled,
