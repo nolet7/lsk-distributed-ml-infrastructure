@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import uuid
 from contextlib import contextmanager
@@ -231,8 +232,30 @@ def get_engine():
                 cursor.close()
 
         _SESSION_FACTORY = sessionmaker(bind=_ENGINE, expire_on_commit=False, future=True)
-        Base.metadata.create_all(_ENGINE)
+        _create_schema(_ENGINE, settings.data_dir())
     return _ENGINE
+
+
+def _create_schema(engine, data_dir) -> None:  # type: ignore[no-untyped-def]
+    """Serialize schema creation so concurrent service startups do not race on SQLite."""
+    lock_path = data_dir / "schema.lock"
+    with lock_path.open("w", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        try:
+            Base.metadata.create_all(engine)
+            _ensure_model_version_approved(engine)
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
+def _ensure_model_version_approved(engine) -> None:  # type: ignore[no-untyped-def]
+    if engine.dialect.name != "sqlite":
+        return
+    with engine.begin() as conn:
+        rows = conn.exec_driver_sql("PRAGMA table_info(model_versions)").fetchall()
+        columns = {row[1] for row in rows}
+        if rows and "approved" not in columns:
+            conn.exec_driver_sql("ALTER TABLE model_versions ADD COLUMN approved BOOLEAN NOT NULL DEFAULT 0")
 
 
 def reset_engine() -> None:
